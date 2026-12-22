@@ -115,7 +115,10 @@ async function loadData() {
 }
 
 /* ------------------------------------------------------------ filters */
+let FOCUS = null; // {k, name} when a single street is being worked
+const skey = p => p.ar + '|' + p.id.slice(p.id.indexOf(' ') + 1);
 function passes(p) {
+  if (FOCUS && skey(p) !== FOCUS.k) return false;
   if (p.sc < F.minScore) return false;
   if (F.areas.size && !F.areas.has(p.ar)) return false;
   if (F.tags.size && !p.tg.some(t => F.tags.has(t))) return false;
@@ -168,7 +171,12 @@ function redraw() {
     m.addTo(layer);
   }
   const note = $('#mapnote');
-  if (cand.length > shown.length) {
+  note.onclick = null; note.style.cursor = '';
+  if (FOCUS) {
+    note.textContent = `Only ${FOCUS.name} (${cand.length} homes) – tap here to show everything`;
+    note.hidden = false; note.style.cursor = 'pointer';
+    note.onclick = () => { FOCUS = null; redraw(); };
+  } else if (cand.length > shown.length) {
     note.textContent = `Showing the top ${shown.length} of ${cand.length} here – zoom in to see more`;
     note.hidden = false;
   } else note.hidden = true;
@@ -295,7 +303,53 @@ function rowHtml(p, extra = '') {
 }
 function bindRows(root) { $$('.row', root).forEach(r => r.onclick = () => openProp(r.dataset.id)); }
 let listMode = 'view';
+/* ---- best streets ---- */
+let streetSort = 'top', STREETS = null;
+const SFX = { AV: 'Ave', ST: 'St', DR: 'Dr', CRES: 'Cres', PL: 'Pl', RD: 'Rd', BLVD: 'Blvd', CRT: 'Ct', LN: 'Ln', HWY: 'Hwy', TERR: 'Terr', DIV: 'Div', CL: 'Cl', WK: 'Walk', PKY: 'Pky', CIR: 'Cir', SQ: 'Sq' };
+function prettyStreet(s) {
+  return s.split(' ').map((w, i) => {
+    if (i > 0 && SFX[w]) return SFX[w];
+    if (/^\d+(ST|ND|RD|TH)$/.test(w)) return w.toLowerCase();
+    if (['E', 'W', 'N', 'S', 'NE', 'NW', 'SE', 'SW'].includes(w)) return w;
+    return w[0] + w.slice(1).toLowerCase();
+  }).join(' ');
+}
+function buildStreets() {
+  const m = new Map();
+  for (const p of DATA) {
+    if (p.la == null) continue;
+    const s = p.id.slice(p.id.indexOf(' ') + 1), k = p.ar + '|' + s;
+    let g = m.get(k);
+    if (!g) { g = { k, ar: p.ar, name: prettyStreet(s), n: 0, top: 0, fail: 0, sum: 0, la0: 90, la1: -90, lo0: 180, lo1: -180 }; m.set(k, g); }
+    g.n++; if (p.sc >= 90) g.top++;
+    if (p.lf && (todayDay() - p.lf[1]) <= 730) g.fail++;
+    g.sum += p.p;
+    g.la0 = Math.min(g.la0, p.la); g.la1 = Math.max(g.la1, p.la); g.lo0 = Math.min(g.lo0, p.lo); g.lo1 = Math.max(g.lo1, p.lo);
+  }
+  STREETS = [...m.values()].map(g => { g.avg = g.sum / g.n / MEANP; return g; });
+}
+function renderStreets() {
+  if (!STREETS) buildStreets();
+  let arr = STREETS.filter(g => (!F.areas.size || F.areas.has(g.ar)) && g.n >= (streetSort === 'avg' ? 25 : 15));
+  arr.sort(streetSort === 'avg' ? (a, b) => b.avg - a.avg : (a, b) => b.top - a.top || b.avg - a.avg);
+  const shown = arr.slice(0, 40);
+  $('#listrows').innerHTML = `<div class="chips" style="margin:6px 2px">
+      <button class="chip ${streetSort === 'top' ? 'on' : ''}" data-ss="top">Most top prospects</button>
+      <button class="chip ${streetSort === 'avg' ? 'on' : ''}" data-ss="avg">Highest average</button></div>
+    <p class="muted" style="margin:2px 4px 6px;font-size:13px">${streetSort === 'top' ? 'Streets with the most homes in the top 10% of scores.' : 'Streets (25+ homes) where the average home scores highest. Smaller samples – treat as a hint.'} Tap one to zoom the map to it.</p>` +
+    (shown.map(g => `<div class="row" data-street="${esc(g.k)}"><div class="badge" style="background:${streetSort === 'top' ? '#b3122e' : '#e8590c'}">${streetSort === 'top' ? g.top : g.avg.toFixed(1) + '×'}</div>
+      <div class="main"><div class="addr">${esc(g.name)} <span class="muted" style="font-weight:400">· ${esc(g.ar)}</span></div>
+      <div class="sub" style="white-space:normal">${g.n} homes · ${g.top} top-10% · ${g.fail} recent failed listing${g.fail === 1 ? '' : 's'} · avg ${g.avg.toFixed(2)}×</div></div></div>`).join('') || '<div class="empty">No streets match your area filter.</div>');
+  $$('#listrows [data-ss]').forEach(b => b.onclick = () => { streetSort = b.dataset.ss; renderStreets(); });
+  $$('#listrows [data-street]').forEach(r => r.onclick = () => {
+    const g = STREETS.find(x => x.k === r.dataset.street); if (!g) return;
+    showTab('map'); closeSheet();
+    FOCUS = { k: g.k, name: g.name + ' (' + g.ar + ')' };
+    setTimeout(() => map.fitBounds([[g.la0, g.lo0], [g.la1, g.lo1]], { padding: [30, 30], maxZoom: 17 }), 80);
+  });
+}
 function renderList() {
+  if (listMode === 'streets') { renderStreets(); updateDayStats(); return; }
   let items, label = '';
   if (listMode === 'view') {
     const b = map.getBounds();
@@ -310,6 +364,9 @@ function renderList() {
     items.map(p => rowHtml(p)).join('') + (total > 60 ? `<div class="empty">Showing top 60 of ${total}</div>` : '') :
     '<div class="empty">Nothing matches your filters here.</div>';
   bindRows($('#listrows'));
+  updateDayStats();
+}
+function updateDayStats() {
   const t0 = todayStr();
   let doors = 0, talked = 0, hot = 0;
   for (const l of Object.values(LOG)) for (const e of (l.events || [])) if (e.t.slice(0, 10) === new Date().toLocaleDateString('en-CA') || new Date(e.t).toLocaleDateString('en-CA') === t0) {
