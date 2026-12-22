@@ -490,7 +490,7 @@ async function boot() {
   MEANP = DATA.reduce((s, p) => s + p.p, 0) / DATA.length;
   initMap(); initSearch(); initFilters();
   $('#about').innerHTML = aboutHtml();
-  $('#dataline').textContent = `${META.properties.toLocaleString()} detached homes from ${META.listings_used.toLocaleString()} MLS listings · data built ${META.built}`;
+  $('#dataline').textContent = `${META.properties.toLocaleString()} detached homes from ${META.listings_used.toLocaleString()} MLS listings · data built ${META.built} · app version 3 (Best streets)`;
   $$('#tabbar button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
   $$('#listmode button').forEach(b => b.onclick = () => { listMode = b.dataset.m; $$('#listmode button').forEach(x => x.classList.toggle('on', x === b)); renderList(); });
   $$('#fumode button').forEach(b => b.onclick = () => { fuMode = b.dataset.m; $$('#fumode button').forEach(x => x.classList.toggle('on', x === b)); renderFu(); });

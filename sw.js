@@ -1,5 +1,5 @@
 // Caches the app shell so it opens instantly and works without signal. Data lives in IndexedDB.
-const CACHE = 'ss-shell-v2';
+const CACHE = 'ss-shell-v3';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 const CDN = ['https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'];
 
