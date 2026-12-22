@@ -479,7 +479,7 @@ function aboutHtml() {
 /* ------------------------------------------------------------ boot */
 async function boot() {
   loadLog();
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { });
   try {
     const d = await loadData();
     DATA = d.props; META = d.meta;
@@ -501,6 +501,7 @@ async function boot() {
   $('#btn-reload').onclick = async () => {
     try { await idb((s, res) => { const r = s.delete('data'); r.onsuccess = () => res(1); }); } catch { }
     const regs = await navigator.serviceWorker?.getRegistrations?.() || []; for (const r of regs) await r.unregister();
+    try { for (const k of await caches.keys()) await caches.delete(k); } catch { }
     location.reload();
   };
   updateBadge(); redraw();
