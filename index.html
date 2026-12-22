@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Seller Signal">
+<meta name="theme-color" content="#14202b">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>Seller Signal</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="loading" class="overlay center">
+  <div class="card">
+    <h1>Seller Signal</h1>
+    <p id="loadmsg">Loading data…</p>
+    <div id="unlock" hidden>
+      <p class="muted">The property data is locked. Enter your passphrase (only needed once on this phone).</p>
+      <input id="pass" type="password" placeholder="Passphrase" autocomplete="off">
+      <button id="passgo" class="btn primary">Unlock</button>
+      <p id="passerr" class="err"></p>
+    </div>
+  </div>
+</div>
+
+<main>
+  <!-- MAP TAB -->
+  <section id="tab-map" class="tab active">
+    <div id="topbar">
+      <div id="searchwrap">
+        <input id="search" type="search" placeholder="Search an address…" autocomplete="off">
+        <div id="suggest" hidden></div>
+      </div>
+      <button id="btn-filter" class="iconbtn" aria-label="Filters">⚙︎<span id="filtercount" hidden></span></button>
+    </div>
+    <div id="map"></div>
+    <div id="legend">
+      <span><i style="background:#b3122e"></i>Top 3%</span>
+      <span><i style="background:#e8590c"></i>10%</span>
+      <span><i style="background:#f59f00"></i>25%</span>
+      <span><i style="background:#e9d44a"></i>50%</span>
+      <span><i style="background:#8d99a6"></i>Lower</span>
+    </div>
+    <button id="btn-locate" class="fab" aria-label="Near me">◎</button>
+    <div id="mapnote" hidden></div>
+  </section>
+
+  <!-- LIST TAB -->
+  <section id="tab-list" class="tab">
+    <header class="pagehead">
+      <h2>Best prospects nearby</h2>
+      <p id="daystats" class="muted"></p>
+      <div class="seg" id="listmode">
+        <button data-m="view" class="on">In map view</button>
+        <button data-m="gps">Near me</button>
+        <button data-m="all">Everywhere</button>
+      </div>
+    </header>
+    <div id="listrows" class="rows"></div>
+  </section>
+
+  <!-- FOLLOW-UPS TAB -->
+  <section id="tab-fu" class="tab">
+    <header class="pagehead">
+      <h2>Follow-ups &amp; activity</h2>
+      <div class="seg" id="fumode">
+        <button data-m="fu" class="on">Follow-ups</button>
+        <button data-m="all">All doors</button>
+      </div>
+    </header>
+    <div id="furows" class="rows"></div>
+  </section>
+
+  <!-- MORE TAB -->
+  <section id="tab-more" class="tab">
+    <header class="pagehead"><h2>More</h2></header>
+    <div class="pad">
+      <div class="panelbox">
+        <h3>Back up your notes</h3>
+        <p class="muted">Your notes live on this phone only. Save a backup file now and then (it goes to Files / iCloud Drive).</p>
+        <button id="btn-export-json" class="btn">Save backup (JSON)</button>
+        <button id="btn-export-csv" class="btn">Export spreadsheet (CSV)</button>
+        <label class="btn filebtn">Restore from backup<input id="file-import" type="file" accept=".json,application/json"></label>
+      </div>
+      <div class="panelbox">
+        <h3>How the score works</h3>
+        <div id="about"></div>
+      </div>
+      <div class="panelbox">
+        <h3>Data</h3>
+        <p id="dataline" class="muted"></p>
+        <button id="btn-reload" class="btn">Reload app</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<nav id="tabbar">
+  <button data-tab="map" class="on"><b>🗺</b><span>Map</span></button>
+  <button data-tab="list"><b>☰</b><span>List</span></button>
+  <button data-tab="fu"><b>⏰</b><span>Follow-ups</span><em id="fubadge" hidden></em></button>
+  <button data-tab="more"><b>⋯</b><span>More</span></button>
+</nav>
+
+<!-- PROPERTY SHEET -->
+<div id="sheet" class="sheet" hidden>
+  <div class="grab"></div>
+  <button id="sheetclose" class="closebtn" aria-label="Close">✕</button>
+  <div id="sheetbody"></div>
+</div>
+
+<!-- FILTER SHEET -->
+<div id="filters" class="sheet filtersheet" hidden>
+  <div class="grab"></div>
+  <button id="filtersclose" class="closebtn" aria-label="Close">✕</button>
+  <h3>Filters</h3>
+  <label class="fl">Minimum score: <b id="minscoreval">0</b>
+    <input id="minscore" type="range" min="0" max="99" value="0">
+  </label>
+  <div class="fl">Area</div>
+  <div id="areachips" class="chips"></div>
+  <div class="fl">Only show homes where…</div>
+  <div class="chips" id="tagchips"></div>
+  <label class="chk"><input type="checkbox" id="f-fail"> A listing expired / was cancelled in the last 2 years</label>
+  <label class="chk"><input type="checkbox" id="f-hide"> Hide doors I've already logged</label>
+  <label class="chk"><input type="checkbox" id="f-dnc" checked> Hide “do not contact”</label>
+  <div class="row2"><button id="f-reset" class="btn">Reset</button><button id="f-done" class="btn primary">Done</button></div>
+</div>
+
+<div id="toast" hidden></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
